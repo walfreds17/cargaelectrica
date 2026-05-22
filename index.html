@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carga Atómica — Simulador Interactivo</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a2b02;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf0;
+    --muted: #7a7f94;
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+
+    --red-bg: #2a0e0e;
+    --red-mid: #e24b4a;
+    --red-light: #fca5a5;
+    --red-pale: rgba(226,75,74,0.15);
+
+    --blue-bg: #091828;
+    --blue-mid: #378add;
+    --blue-light: #93c5fd;
+    --blue-pale: rgba(55,138,221,0.15);
+
+    --neutral-mid: #6b7280;
+    --neutral-pale: rgba(107,114,128,0.12);
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 4rem;
+  }
+
+  /* --- HEADER --- */
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+    max-width: 560px;
+  }
+  header .eyebrow {
+    font-size: 11px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: .5rem;
+  }
+  header h1 {
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 700;
+    line-height: 1.15;
+    background: linear-gradient(135deg, #e8eaf0 0%, #7a7f94 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: .75rem;
+  }
+  header p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* --- MAIN LAYOUT --- */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 2rem;
+    width: 100%;
+    max-width: 860px;
+    align-items: start;
+  }
+
+  /* --- ATOM CANVAS --- */
+  .atom-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .4s;
+  }
+  .atom-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    opacity: 0;
+    transition: opacity .5s;
+    pointer-events: none;
+  }
+  .atom-card.positive::before { background: radial-gradient(ellipse at 50% 40%, rgba(226,75,74,.08) 0%, transparent 70%); opacity: 1; }
+  .atom-card.negative::before { background: radial-gradient(ellipse at 50% 40%, rgba(55,138,221,.08) 0%, transparent 70%); opacity: 1; }
+  .atom-card.positive { border-color: rgba(226,75,74,.3); }
+  .atom-card.negative { border-color: rgba(55,138,221,.3); }
+
+  #atom-svg { width: 240px; height: 240px; overflow: visible; }
+
+  .charge-display {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .charge-value {
+    font-size: 3rem; font-weight: 700; font-family: var(--mono);
+    transition: color .4s;
+    line-height: 1;
+  }
+  .charge-value.positive { color: var(--red-light); }
+  .charge-value.negative { color: var(--blue-light); }
+  .charge-value.zero { color: var(--muted); }
+  .charge-name {
+    font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    transition: color .4s;
+  }
+  .charge-name.positive { color: var(--red-mid); }
+  .charge-name.negative { color: var(--blue-mid); }
+  .charge-name.zero { color: var(--muted); }
+
+  /* --- LEGEND --- */
+  .legend {
+    display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap;
+  }
+  .leg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* --- CONTROLS PANEL --- */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .panel-section-title {
+    font-size: 11px; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: .75rem;
+  }
+
+  /* --- PARTICLE SLIDERS --- */
+  .slider-block { margin-bottom: 1rem; }
+  .slider-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .slider-label {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot-icon {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .slider-val {
+    font-family: var(--mono); font-size: 15px; font-weight: 600;
+    min-width: 28px; text-align: right;
+  }
+  .slider-val.proton { color: var(--red-light); }
+  .slider-val.electron { color: var(--blue-light); }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px; border-radius: 99px;
+    outline: none; cursor: pointer;
+  }
+  input[type=range].proton-range {
+    background: linear-gradient(to right, var(--red-mid) 0%, var(--red-mid) var(--pct, 50%), #2a2e3d var(--pct, 50%), #2a2e3d 100%);
+  }
+  input[type=range].electron-range {
+    background: linear-gradient(to right, var(--blue-mid) 0%, var(--blue-mid) var(--pct, 50%), #2a2e3d var(--pct, 50%), #2a2e3d 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.15);
+    transition: transform .15s;
+  }
+  input[type=range].proton-range::-webkit-slider-thumb { background: var(--red-light); }
+  input[type=range].electron-range::-webkit-slider-thumb { background: var(--blue-light); }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  /* --- INFO BOX --- */
+  .info-box {
+    border-radius: 12px; border: 1px solid;
+    padding: 12px 14px; font-size: 13px; line-height: 1.6;
+    transition: background .4s, border-color .4s, color .4s;
+  }
+  .info-box.positive { background: var(--red-pale); border-color: rgba(226,75,74,.3); color: var(--red-light); }
+  .info-box.negative { background: var(--blue-pale); border-color: rgba(55,138,221,.3); color: var(--blue-light); }
+  .info-box.zero { background: var(--neutral-pale); border-color: rgba(255,255,255,.08); color: var(--muted); }
+  .info-box strong { font-weight: 600; display: block; margin-bottom: 4px; }
+
+  /* --- PARTICLE COUNT TABLE --- */
+  .count-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .count-cell {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 8px; text-align: center;
+  }
+  .count-cell .cc-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--muted); margin-bottom: 4px;
+  }
+  .count-cell .cc-val {
+    font-family: var(--mono); font-size: 20px; font-weight: 700;
+    transition: color .3s;
+  }
+  .cc-val.p { color: var(--red-light); }
+  .cc-val.e { color: var(--blue-light); }
+  .cc-val.net {}
+
+  /* RESPONSIVE */
+  @media (max-width: 680px) {
+    .main { grid-template-columns: 1fr; }
+    #atom-svg { width: 200px; height: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">FISICA · Simulador visual</div>
+  <h1>Carga Eléctrica Atómica</h1>
+  <p>Ajusta el número de protones y electrones para ver cómo se forma la carga iónica de un átomo o molécula.</p>
+</header>
+
+<div class="main">
+
+  <!-- ATOM -->
+  <div class="atom-card" id="atom-card">
+    <svg id="atom-svg" viewBox="0 0 240 240">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <radialGradient id="nuc-glow" cx="50%" cy="40%" r="55%">
+          <stop id="glow-s1" offset="0%" stop-color="#e24b4a" stop-opacity="0.9"/>
+          <stop id="glow-s2" offset="100%" stop-color="#7f1d1d" stop-opacity="1"/>
+        </radialGradient>
+        <filter id="blur-glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <!-- Orbitales -->
+      <ellipse cx="120" cy="120" rx="100" ry="38" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1" transform="rotate(-40 120 120)"/>
+      <ellipse cx="120" cy="120" rx="100" ry="38" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1" transform="rotate(40 120 120)"/>
+      <ellipse cx="120" cy="120" rx="100" ry="38" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+      <!-- Halo glow nucleus -->
+      <circle id="nuc-halo" cx="120" cy="120" r="42" fill="rgba(226,75,74,0.12)" filter="url(#blur-glow)" style="transition: fill .5s;"/>
+      <!-- Nucleus -->
+      <circle id="nucleus" cx="120" cy="120" r="32" fill="url(#nuc-glow)" style="transition: r .3s;"/>
+      <!-- Nucleus text -->
+      <text id="nuc-p" x="120" y="115" text-anchor="middle" dominant-baseline="central" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600" fill="rgba(255,220,220,0.9)"></text>
+      <text id="nuc-label" x="120" y="130" text-anchor="middle" dominant-baseline="central" font-family="'Space Grotesk', sans-serif" font-size="9" fill="rgba(255,200,200,0.5)" letter-spacing="0.08em" text-transform="uppercase">NÚCLEO</text>
+      <!-- Electrons group -->
+      <g id="electrons-g"></g>
+    </svg>
+
+    <div class="charge-display">
+      <div class="charge-value zero" id="charge-val">0</div>
+      <div class="charge-name zero" id="charge-name">Átomo neutro</div>
+    </div>
+
+    <div class="legend">
+      <div class="leg"><div class="leg-dot" style="background:#e24b4a;"></div> Protón (+)</div>
+      <div class="leg"><div class="leg-dot" style="background:#378add;"></div> Electrón (−)</div>
+    </div>
+  </div>
+
+  <!-- PANEL -->
+  <div class="panel">
+
+    <div>
+      <div class="panel-section-title">Partículas</div>
+
+      <div class="slider-block">
+        <div class="slider-header">
+          <span class="slider-label">
+            <span class="dot-icon" style="background:#e24b4a;"></span> Protones
+          </span>
+          <span class="slider-val proton" id="p-val">6</span>
+        </div>
+        <input type="range" class="proton-range" id="p-slider" min="1" max="12" value="6" step="1">
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-header">
+          <span class="slider-label">
+            <span class="dot-icon" style="background:#378add;"></span> Electrones
+          </span>
+          <span class="slider-val electron" id="e-val">6</span>
+        </div>
+        <input type="range" class="electron-range" id="e-slider" min="0" max="14" value="6" step="1">
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-section-title">Resumen de carga</div>
+      <div class="count-grid">
+        <div class="count-cell">
+          <div class="cc-label">Protones</div>
+          <div class="cc-val p" id="cc-p">6</div>
+        </div>
+        <div class="count-cell">
+          <div class="cc-label">Electrones</div>
+          <div class="cc-val e" id="cc-e">6</div>
+        </div>
+        <div class="count-cell">
+          <div class="cc-label">Carga neta</div>
+          <div class="cc-val net" id="cc-net" style="color:var(--muted)">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-box zero" id="info-box">
+      <strong>Equilibrio neutro</strong>
+      El número de cargas positivas y negativas se cancela. La carga neta es cero.
+    </div>
+
+    <div>
+      <div class="panel-section-title">Fórmula</div>
+      <div style="font-family:var(--mono);font-size:13px;color:var(--muted);line-height:1.8;" id="formula-box">
+        Protones (+6) + Electrones (−6) = <span style="color:var(--text)">0</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const electronAngles = [270,0,90,180,315,45,135,225,260,320,40,140,220,350];
+const electronRadii  = [92,92,92,92,105,105,105,105,98,100,100,100,100,96];
+
+function getEPos(i) {
+  const a = (electronAngles[i] || i*30) * Math.PI / 180;
+  const r = electronRadii[i] || 95;
+  return [120 + r * Math.cos(a), 120 + r * Math.sin(a)];
+}
+
+const pSlider = document.getElementById('p-slider');
+const eSlider = document.getElementById('e-slider');
+
+function updateSliderBg(el, min, max, val) {
+  const pct = ((val - min) / (max - min)) * 100;
+  el.style.setProperty('--pct', pct + '%');
+}
+
+function update() {
+  const p = parseInt(pSlider.value);
+  const e = parseInt(eSlider.value);
+  const charge = p - e;
+
+  document.getElementById('p-val').textContent = p;
+  document.getElementById('e-val').textContent = e;
+  document.getElementById('cc-p').textContent = p;
+  document.getElementById('cc-e').textContent = e;
+
+  updateSliderBg(pSlider, 1, 12, p);
+  updateSliderBg(eSlider, 0, 14, e);
+
+  // Charge badge
+  const sign = charge > 0 ? '+' : '';
+  const chargeStr = charge === 0 ? '0' : sign + charge;
+  const cv = document.getElementById('charge-val');
+  const cn = document.getElementById('charge-name');
+  const ccNet = document.getElementById('cc-net');
+
+  cv.textContent = chargeStr;
+  ccNet.textContent = chargeStr;
+
+  const atomCard = document.getElementById('atom-card');
+
+  if (charge > 0) {
+    cv.className = 'charge-value positive';
+    cn.className = 'charge-name positive';
+    cn.textContent = 'Catión (ion +)';
+    ccNet.style.color = 'var(--red-light)';
+    atomCard.className = 'atom-card positive';
+    // nucleus gradient warm
+    document.getElementById('glow-s1').setAttribute('stop-color', '#e24b4a');
+    document.getElementById('glow-s2').setAttribute('stop-color', '#7f1d1d');
+    document.getElementById('nuc-halo').setAttribute('fill', 'rgba(226,75,74,0.15)');
+    document.getElementById('nuc-p').setAttribute('fill', 'rgba(255,220,220,0.9)');
+    document.getElementById('nuc-label').setAttribute('fill', 'rgba(255,200,200,0.5)');
+  } else if (charge < 0) {
+    cv.className = 'charge-value negative';
+    cn.className = 'charge-name negative';
+    cn.textContent = 'Anión (ion −)';
+    ccNet.style.color = 'var(--blue-light)';
+    atomCard.className = 'atom-card negative';
+    document.getElementById('glow-s1').setAttribute('stop-color', '#378add');
+    document.getElementById('glow-s2').setAttribute('stop-color', '#0c447c');
+    document.getElementById('nuc-halo').setAttribute('fill', 'rgba(55,138,221,0.15)');
+    document.getElementById('nuc-p').setAttribute('fill', 'rgba(180,220,255,0.9)');
+    document.getElementById('nuc-label').setAttribute('fill', 'rgba(150,200,255,0.5)');
+  } else {
+    cv.className = 'charge-value zero';
+    cn.className = 'charge-name zero';
+    cn.textContent = 'Átomo neutro';
+    ccNet.style.color = 'var(--muted)';
+    atomCard.className = 'atom-card';
+    document.getElementById('glow-s1').setAttribute('stop-color', '#888780');
+    document.getElementById('glow-s2').setAttribute('stop-color', '#3d3d3a');
+    document.getElementById('nuc-halo').setAttribute('fill', 'rgba(150,150,150,0.1)');
+    document.getElementById('nuc-p').setAttribute('fill', 'rgba(220,220,220,0.9)');
+    document.getElementById('nuc-label').setAttribute('fill', 'rgba(180,180,180,0.5)');
+  }
+
+  // Nucleus size
+  const r = 22 + p * 1.1;
+  document.getElementById('nucleus').setAttribute('r', Math.min(r, 38));
+  document.getElementById('nuc-p').textContent = p + 'p⁺';
+
+  // Electrons
+  const g = document.getElementById('electrons-g');
+  g.innerHTML = '';
+  for (let i = 0; i < e; i++) {
+    const [x, y] = getEPos(i);
+    const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    halo.setAttribute('cx', x); halo.setAttribute('cy', y); halo.setAttribute('r', 9);
+    halo.setAttribute('fill', 'rgba(55,138,221,0.15)');
+    g.appendChild(halo);
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.setAttribute('r', 5);
+    dot.setAttribute('fill', '#378add'); dot.setAttribute('stroke', '#93c5fd'); dot.setAttribute('stroke-width', '1');
+    g.appendChild(dot);
+  }
+
+  // Info box
+  const box = document.getElementById('info-box');
+  if (charge > 0) {
+    box.className = 'info-box positive';
+    box.innerHTML = `<strong>Ión positivo — Catión</strong>Hay ${p} protón${p!==1?'es':''} y solo ${e} electrón${e!==1?'es':''}. El núcleo tiene carga dominante: <b>+${charge}</b>. El átomo cedió ${charge} electrón${charge!==1?'es':''}.`;
+  } else if (charge < 0) {
+    box.className = 'info-box negative';
+    box.innerHTML = `<strong>Ión negativo — Anión</strong>Hay ${e} electrón${e!==1?'es':''} y solo ${p} protón${p!==1?'es':''}. Los electrones dominan: carga <b>${charge}</b>. El átomo ganó ${Math.abs(charge)} electrón${Math.abs(charge)!==1?'es':''}.`;
+  } else {
+    box.className = 'info-box zero';
+    box.innerHTML = `<strong>Átomo neutro</strong>El número de protones y electrones es igual (${p}). Las cargas positivas y negativas se cancelan. Carga neta: <b>0</b>.`;
+  }
+
+  // Formula
+  const fBox = document.getElementById('formula-box');
+  const netColor = charge > 0 ? 'var(--red-light)' : charge < 0 ? 'var(--blue-light)' : 'var(--text)';
+  fBox.innerHTML = `Protones (+${p}) + Electrones (−${e}) = <span style="color:${netColor};font-weight:600">${chargeStr}</span>`;
+}
+
+pSlider.addEventListener('input', update);
+eSlider.addEventListener('input', update);
+update();
+</script>
+</body>
+</html>
